@@ -78,7 +78,8 @@ pip install -r requirements.txt
 python -m playwright install chromium
 
 cp .env.example .env
-# Fill in DISCORD_BOT_TOKEN. The channel is optional.
+# Fill in DISCORD_BOT_TOKEN. For local CLI runs, also set DISCORD_CHANNEL_ID;
+# the GitHub Actions bot can auto-detect the channel instead.
 ```
 
 Then follow the setup sections below:
@@ -108,11 +109,11 @@ python src/main.py                     # create the silent baseline
 
 ```dotenv
 DISCORD_BOT_TOKEN=your-bot-token
-# Optional. Skip it to let the bot choose a channel automatically.
+# Optional for the GitHub Actions bot; required for local CLI runs.
 DISCORD_CHANNEL_ID=123456789012345678
 ```
 
-The `applications.commands` scope is required for slash commands. Without it, the bot can post messages but `/settings` and the other commands will not appear.
+The `applications.commands` scope is required for slash commands. Without it, the bot can post messages but `/settings` and the other commands will not appear. The local CLI (`python src/main.py`) has no server context, so it still needs `DISCORD_CHANNEL_ID`; the gateway bot can auto-detect a channel.
 
 ## 2. Sign in to ELMS once
 
@@ -246,7 +247,7 @@ When no setting has been saved:
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `DISCORD_BOT_TOKEN` | Yes | — | Bot token from the Discord Developer Portal. Never commit it. |
-| `DISCORD_CHANNEL_ID` | No | auto-detect | Pin the announcement channel. Overrides name detection. |
+| `DISCORD_CHANNEL_ID` | No | auto-detect | Pin the announcement channel. Overrides name detection. Required for local CLI runs, which have no server context. |
 | `DISCORD_GUILD_ID` | No | first server | Restrict the bot to one server when it is in several. |
 | `ELMS_COOKIES_JSON` | CI/headless | — | Minimal ELMS cookie jar for browserless runs. |
 | `ELMS_SSO_COOKIES_JSON` | Optional CI | — | Microsoft SSO cookies used for headless renewal. |

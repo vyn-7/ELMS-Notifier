@@ -72,8 +72,8 @@ def _env_int(name: str, default: int) -> int:
 
 # 24/7 mode. GitHub cancels a hosted job at six hours, so the workflow runs
 # below that limit and dispatches the next job from its final step.
-BOT_RUN_MINUTES = _env_int("ELMS_RUN_MINUTES", 0)
-BOT_MAX_RUN_MINUTES = _env_int("ELMS_MAX_RUN_MINUTES", 340)
+BOT_RUN_MINUTES = max(0, _env_int("ELMS_RUN_MINUTES", 0))
+BOT_MAX_RUN_MINUTES = max(0, _env_int("ELMS_MAX_RUN_MINUTES", 340))
 BOT_CHECK_MINUTES = max(5, _env_int("ELMS_CHECK_MINUTES", 30))
 
 # Optional for headless/CI runs: a minimal JSON cookie jar for elms.sti.edu.
@@ -87,4 +87,6 @@ def require_discord(*, require_channel: bool = True) -> None:
     if not DISCORD_BOT_TOKEN:
         raise RuntimeError("DISCORD_BOT_TOKEN is not set")
     if require_channel and not DISCORD_CHANNEL_ID:
-        raise RuntimeError("DISCORD_CHANNEL_ID is not set; run /set-channel in Discord")
+        raise RuntimeError(
+            "DISCORD_CHANNEL_ID is not set; set it in .env or run /set-channel in Discord"
+        )

@@ -120,7 +120,7 @@ Use slash commands in the server. The bot must be online for them to respond.
 
 Defaults when nothing is saved:
 
-1. Channel: a channel whose name contains `assignment` or `assignments`; otherwise `general`; otherwise the first writable text channel. If `DISCORD_CHANNEL_ID` is set, it takes precedence over name detection.
+1. Channel: a channel whose name contains `assignment` or `assignments`; otherwise `general`; otherwise the first writable text channel. If `DISCORD_CHANNEL_ID` is set, it takes precedence over name detection. The local CLI still needs `DISCORD_CHANNEL_ID` because it has no server context.
 2. Ping: a role whose name contains `assignment` or `assignments`; otherwise `@everyone`.
 
 Settings are stored in `settings.json` and cached by the workflow. If the cache is evicted, the bot falls back to these defaults until you set them again.

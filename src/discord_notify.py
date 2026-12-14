@@ -68,7 +68,9 @@ def _post_message(
         raise DiscordError("DISCORD_BOT_TOKEN is not set")
     target = str(channel_id or DISCORD_CHANNEL_ID).strip()
     if not target:
-        raise DiscordError("No Discord channel configured; run /set-channel")
+        raise DiscordError(
+            "No Discord channel configured; set DISCORD_CHANNEL_ID or run /set-channel"
+        )
     url = f"https://discord.com/api/v10/channels/{target}/messages"
     headers = {"Authorization": f"Bot {DISCORD_BOT_TOKEN}"}
     for _ in range(4):

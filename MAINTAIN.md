@@ -153,15 +153,21 @@ Session cookies are credentials. Never print them, commit them, or attach them t
 - HTTP 429 responses honor `retry_after` with a bounded sleep and at most four attempts.
 - Attachments are capped at **10 per message** and **8 MiB per file/message** to leave room for the embed payload.
 
-Channel and ping defaults:
+Channel defaults, in order:
 
-1. A value saved by `/set-channel` or `/set-ping`.
-2. `DISCORD_CHANNEL_ID` for the channel, if the secret is set.
-3. A channel or role whose name contains `assignment` or `assignments`.
+1. A value saved by `/set-channel`.
+2. `DISCORD_CHANNEL_ID`, if the secret is set.
+3. A channel whose name contains `assignment` or `assignments`.
 4. The `general` channel.
 5. The first writable text channel.
 
-For ping, step 3 falls back to `@everyone` when no assignment role exists. `/set-ping` also supports a specific user or no ping.
+Ping defaults, in order:
+
+1. A value saved by `/set-ping`.
+2. A role whose name contains `assignment` or `assignments`.
+3. `@everyone`.
+
+`/set-ping` also supports a specific user or no ping.
 
 ## Runtime and workflow hand-off
 
