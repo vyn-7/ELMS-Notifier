@@ -4,6 +4,34 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
+
+
+@dataclass(frozen=True)
+class PingTarget:
+    """Who Discord should ping on the first message of each new item."""
+
+    mode: str = "everyone"
+    target_id: str | None = None
+    label: str = ""
+
+    def mention(self) -> str:
+        if self.mode == "everyone":
+            return "@everyone"
+        if self.mode == "role" and self.target_id:
+            return f"<@&{self.target_id}>"
+        if self.mode == "user" and self.target_id:
+            return f"<@{self.target_id}>"
+        return ""
+
+    def allowed_mentions(self) -> dict[str, Any]:
+        if self.mode == "everyone":
+            return {"parse": ["everyone"]}
+        if self.mode == "role" and self.target_id:
+            return {"parse": [], "roles": [self.target_id]}
+        if self.mode == "user" and self.target_id:
+            return {"parse": [], "users": [self.target_id]}
+        return {"parse": []}
 
 
 @dataclass(frozen=True)

@@ -5,6 +5,8 @@
 .session/
 state.json
 state.corrupt-*.json
+settings.json
+settings.corrupt-*.json
 downloads/
 recon/
 

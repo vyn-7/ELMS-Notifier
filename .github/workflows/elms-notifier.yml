@@ -2,21 +2,28 @@ name: ELMS assignment notifier
 
 on:
   schedule:
-    # 10:31, 13:31, and 22:31 Asia/Manila (UTC+8). GitHub cron is UTC.
-    - cron: "31 2,5,14 * * *"
+    # Fallback only. The running bot dispatches its successor before it exits,
+    # so the chain normally keeps the bot online without this schedule. If a
+    # hand-off ever fails, the next hourly tick restarts it. Pending runs are
+    # replaced by newer dispatches, so this normally costs nothing. GitHub cron
+    # is UTC.
+    - cron: "17 * * * *"
   workflow_dispatch: {}
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: elms-notifier
   cancel-in-progress: false
 
 jobs:
-  run:
+  bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # GitHub cancels hosted jobs at six hours. The bot stops before that and
+    # dispatches the next run, leaving time for this job to exit cleanly.
+    timeout-minutes: 359
     steps:
       - uses: actions/checkout@v7
 
@@ -32,11 +39,22 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Restore state
+        # A cache outage should not keep the bot offline; without state the bot
+        # creates a silent baseline instead of reposting old items.
+        continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           path: state.json
-          key: elms-state-${{ github.run_id }}
+          key: elms-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: elms-state-
+
+      - name: Restore Discord settings
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: settings.json
+          key: elms-settings-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: elms-settings-
 
       - name: Mint secrets token
         id: app-token
@@ -58,20 +76,43 @@ jobs:
             python scripts/refresh_session.py --headless --no-secret --timeout 90
           fi
 
-      - name: Run notifier
+      - name: Run Discord bot
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
           ELMS_COOKIES_JSON: ${{ secrets.ELMS_COOKIES }}
+          ELMS_RUN_MINUTES: "335"
+          ELMS_CHECK_MINUTES: "30"
+          PYTHONUNBUFFERED: "1"
         run: |
           if [ -s .session/cookies.json ]; then
             export ELMS_COOKIES_JSON="$(cat .session/cookies.json)"
           fi
-          python src/main.py
+          python -m src.bot
 
       - name: Save state
         if: always() && hashFiles('state.json') != ''
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: state.json
-          key: elms-state-${{ github.run_id }}
+          key: elms-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save Discord settings
+        if: always() && hashFiles('settings.json') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: settings.json
+          key: elms-settings-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Hand off to the next run
+        # Only a clean bot exit starts the next link in the chain, and only from
+        # the default branch. A failed login should not loop forever; the
+        # hourly fallback schedule can try again.
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run elms-notifier.yml --ref "$GITHUB_REF_NAME"

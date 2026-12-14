@@ -18,7 +18,9 @@ from src.state import (
     mark_seen,
     new_state,
     save_state,
+    session_alert_due,
     set_empty_alert,
+    set_session_alert,
 )
 
 
@@ -89,6 +91,16 @@ def test_empty_alert_rate_limit() -> None:
     set_empty_alert(state, now)
     assert not empty_alert_due(state, now)
     assert empty_alert_due(state, datetime(2026, 11, 18, 18, 1, tzinfo=TIMEZONE))
+
+
+def test_session_alert_rate_limit() -> None:
+    now = datetime(2026, 11, 18, 12, 0, tzinfo=TIMEZONE)
+    state = new_state()
+    assert session_alert_due(state, now)
+    set_session_alert(state, now)
+    assert not session_alert_due(state, now)
+    assert not session_alert_due(state, datetime(2026, 11, 18, 17, 59, tzinfo=TIMEZONE))
+    assert session_alert_due(state, datetime(2026, 11, 18, 18, 1, tzinfo=TIMEZONE))
 
 
 def test_corrupt_state_raises(tmp_path) -> None:
