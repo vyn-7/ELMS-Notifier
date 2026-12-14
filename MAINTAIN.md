@@ -169,6 +169,10 @@ Ping defaults, in order:
 
 `/set-ping` also supports a specific user or no ping.
 
+## Logging
+
+Actions logs in a public repository are public. Log counts, timings, status, and exception type names only. Do not log course or assignment names, Discord server or channel names, user or message IDs, page HTML, instructions, attachment URLs, request URLs, cookies, or tokens. Third-party loggers are pinned to `ERROR` so `httpx`, `httpcore`, and `discord.py` do not print request detail at their usual levels. `--dry-run` is an interactive local tool; do not add it to the workflow.
+
 ## Runtime and workflow hand-off
 
 GitHub-hosted jobs are cancelled at **six hours**, and GitHub's own documentation caps workflow runs at 35 days. A single job therefore cannot stay online all day. The workflow works around that limit:

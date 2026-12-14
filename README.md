@@ -266,7 +266,7 @@ The timezone is fixed to `Asia/Manila` so deadlines and logs behave consistently
 - **No credential automation.** The notifier never enters Microsoft credentials, handles MFA, solves captchas, or bypasses access controls. Optional headless renewal reuses an existing Microsoft SSO cookie and stops if Microsoft asks for a password or MFA.
 - **Secrets stay out of the repository.** `.env`, `.session/`, `state.json`, `settings.json`, and `downloads/` are gitignored. The bot token is read only from the environment or `.env`.
 - **CI secrets are encrypted repository secrets.** `ELMS_COOKIES` contains the minimal cookie jar; `ELMS_SSO_COOKIES` contains the Microsoft SSO cookies used for renewal; `DISCORD_BOT_TOKEN` is the bot credential.
-- **Logs are deliberately quiet.** The notifier logs item IDs and error types, not page HTML, instructions, cookies, tokens, or full attachment URLs.
+- **Logs are deliberately quiet.** The notifier logs counts, status, and error types only. It never logs course or assignment names, Discord server or channel names, page HTML, instructions, cookies, tokens, or attachment URLs. This matters because Actions logs in a public repository are public.
 - **Test fixtures are sanitized.** Raw ELMS HTML is never committed; fixtures use fake names, IDs, and course codes.
 - **Minimum Discord permissions.** Grant only View Channels, Send Messages, Embed Links, Attach Files, and Mention Everyone.
 - **If a token leaks,** reset it in the Discord Developer Portal and update the secret. If a cookie jar leaks, sign out the session and create a new one.

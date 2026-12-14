@@ -160,6 +160,7 @@ Microsoft persistent sessions are valid for up to 90 days of inactivity and slid
 - **60-day inactivity rule.** GitHub disables scheduled workflows in public repositories after 60 days without repository activity. A commit or a manual run resets the timer. The hand-off chain itself does not count as repository activity for this rule.
 - **Actions terms.** GitHub expects Actions to be used for the repository's software project. This bot is the project, so it is a reasonable use, but Actions is not general-purpose hosting.
 - **No browser is used while the bot runs.** The bot uses `ELMS_COOKIES_JSON` over HTTPS. Playwright is installed for the optional session-renewal step.
+- **Actions logs are public in a public repository.** The bot logs counts, status, and error types only; it does not log course or assignment names, channel or server names, cookies, or tokens.
 
 ## Troubleshooting
 

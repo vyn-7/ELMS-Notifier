@@ -120,7 +120,7 @@ def run(
                     raise
                 except Exception as exc:
                     course_errors += 1
-                    log.error("Course %s failed: %s: %s", course.course_id, type(exc).__name__, exc)
+                    log.error("A course page failed: %s.", type(exc).__name__)
                 time.sleep(0.4)
 
             if course_errors and not dry_run:
@@ -178,7 +178,7 @@ def run(
                         )
                     state.mark_seen(state_doc, assignment, now)
                     state.save_state(config.STATE_PATH, state_doc)
-                    log.info("Delivered item %s", item.id)
+                    log.info("Delivered a new item to Discord.")
                 except auth.SessionExpired:
                     raise
                 except Exception as exc:
@@ -210,7 +210,7 @@ def run(
             state.save_state(config.STATE_PATH, state_doc)
         return 2
     except Exception as exc:
-        log.error("Run failed: %s: %s", type(exc).__name__, exc)
+        log.error("Run failed: %s.", type(exc).__name__)
         if not dry_run:
             _alert(f"ELMS notifier failed: {type(exc).__name__}", channel_id)
         return 1
@@ -227,15 +227,16 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
     )
-    # httpx logs request URLs at INFO; keep logs quiet so channel IDs stay out.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    logging.getLogger("httpcore").setLevel(logging.WARNING)
+    # Public repository logs are public. Keep third-party loggers above the
+    # level where they report request URLs or channel IDs.
+    logging.getLogger("httpx").setLevel(logging.ERROR)
+    logging.getLogger("httpcore").setLevel(logging.ERROR)
 
     if args.test_discord:
         try:
             discord_notify.send_test()
         except Exception as exc:
-            print(f"Discord test failed: {type(exc).__name__}: {exc}")
+            print(f"Discord test failed: {type(exc).__name__}")
             return 1
         print("Discord test message sent.")
         return 0
