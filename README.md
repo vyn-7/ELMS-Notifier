@@ -55,7 +55,7 @@ flowchart LR
 
 GitHub-hosted jobs are cancelled at **six hours**. A single job therefore cannot stay online all day. The workflow runs the bot for 335 minutes, then dispatches the next run from its final step while the job is still alive. `concurrency` keeps one bot running and one run pending, so duplicate jobs do not pile up.
 
-The bot is **near-continuous**, not literally 24/7. Each hand-off leaves a short offline gap, usually one to three minutes, while the next runner installs dependencies and connects. A six-hour fallback cron restarts the chain if a hand-off fails.
+The bot is **near-continuous**, not literally 24/7. Each hand-off leaves a short offline gap, usually one to three minutes, while the next runner installs dependencies and connects. An hourly fallback cron restarts the chain if a hand-off fails.
 
 ## Requirements
 

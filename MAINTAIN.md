@@ -177,7 +177,7 @@ GitHub-hosted jobs are cancelled at **six hours**, and GitHub's own documentatio
 2. The bot checks ELMS immediately, then every **30 minutes** (`ELMS_CHECK_MINUTES`).
 3. A final step calls `gh workflow run elms-notifier.yml --ref main` while the job is still alive. The `actions: write` permission and `github.token` make this possible.
 4. `concurrency` keeps one job running and one pending. A later `workflow_dispatch` replaces an older pending scheduled run, so the chain does not queue up duplicate bots.
-5. A six-hour fallback cron restarts the bot if a hand-off ever fails. It is a safety net, not the normal schedule.
+5. An hourly fallback cron restarts the bot if a hand-off ever fails. It is a safety net, not the normal schedule; while the chain is healthy, the pending cron run is replaced by the hand-off dispatch.
 
 The bot is offline for roughly one to three minutes during each hand-off, and longer if GitHub is slow to start the next runner. Do not describe it as literally 24/7 in documentation; "near-continuous" or "online all day with brief restarts" is accurate.
 

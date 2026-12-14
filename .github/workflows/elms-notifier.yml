@@ -4,8 +4,10 @@ on:
   schedule:
     # Fallback only. The running bot dispatches its successor before it exits,
     # so the chain normally keeps the bot online without this schedule. If a
-    # hand-off ever fails, the next six-hour tick restarts it. GitHub cron is UTC.
-    - cron: "17 */6 * * *"
+    # hand-off ever fails, the next hourly tick restarts it. Pending runs are
+    # replaced by newer dispatches, so this normally costs nothing. GitHub cron
+    # is UTC.
+    - cron: "17 * * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -108,7 +110,7 @@ jobs:
       - name: Hand off to the next run
         # Only a clean bot exit starts the next link in the chain, and only from
         # the default branch. A failed login should not loop forever; the
-        # six-hour fallback schedule can try again.
+        # hourly fallback schedule can try again.
         if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}

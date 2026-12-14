@@ -2,7 +2,7 @@
 
 This is the zero-server deployment: GitHub Actions hosts the Discord bot, and no computer needs to stay awake. The bot keeps a gateway connection open, checks ELMS every 30 minutes, and accepts slash commands.
 
-GitHub cancels a hosted job at **six hours**, so a single job cannot stay online all day. The workflow works around that by stopping the bot after **5 hours 35 minutes** and dispatching the next run from its final step. `concurrency` keeps one bot running and one run pending, so the chain does not pile up duplicate jobs. A six-hour fallback cron restarts the bot if a hand-off fails.
+GitHub cancels a hosted job at **six hours**, so a single job cannot stay online all day. The workflow works around that by stopping the bot after **5 hours 35 minutes** and dispatching the next run from its final step. `concurrency` keeps one bot running and one run pending, so the chain does not pile up duplicate jobs. An hourly fallback cron restarts the bot if a hand-off fails.
 
 The result is **near-continuous**, not literally 24/7. Expect a short offline gap during each hand-off, and a longer gap if GitHub is slow to start the next runner.
 
@@ -149,7 +149,7 @@ Microsoft persistent sessions are valid for up to 90 days of inactivity and slid
 - **Restart the chain:** `gh workflow run elms-notifier.yml`. Concurrency queues it behind the current run; the newest pending run wins.
 - **Stop the bot:** cancel the current run in the Actions tab and disable the workflow. Cancel before the hand-off step runs, or disable the workflow first, to prevent the next link from starting.
 - **Change the runtime window:** edit `ELMS_RUN_MINUTES` and `timeout-minutes` together. Keep the bot window at least 15–20 minutes below the job timeout.
-- **Fallback cron:** `17 */6 * * *` UTC. It normally loses the concurrency race to the hand-off and does nothing. It exists so a failed hand-off does not leave the bot offline until someone notices.
+- **Fallback cron:** `17 * * * *` UTC. It normally loses the concurrency race to the hand-off and is replaced by the next dispatch. It exists so a failed hand-off restarts the bot within an hour instead of leaving it offline until someone notices.
 
 ## 8. Limits and costs
 
