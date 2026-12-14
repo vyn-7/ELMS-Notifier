@@ -37,7 +37,7 @@ src/main.py ── auth.session() ──┬── HttpSession   (ELMS_COOKIES_JS
 
 | File | Responsibility |
 |---|---|
-| `src/bot.py` | Long-lived gateway client, presence, slash commands, periodic checks, workflow hand-off. |
+| `src/bot.py` | Long-lived gateway client, presence, slash commands, and periodic checks. The workflow, not the bot, dispatches the next job. |
 | `src/main.py` | Orchestration only: session, diff, per-item retries, alerts. No parsing logic. |
 | `src/auth.py` | `HttpSession` for CI, `BrowserSession` for local, session-expiry detection. |
 | `src/scraper.py` | BeautifulSoup parsers for the to-do fragment, due pages, detail pages, deadlines. |
