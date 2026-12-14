@@ -27,7 +27,7 @@ For parser work you do not need a live ELMS session: use or extend the sanitized
 - Keep `src/main.py` orchestration-only; parsing belongs in `src/scraper.py`.
 - Add type hints to public functions and a short docstring describing what is returned and what can be raised.
 - Handle missing deadlines and missing attachments gracefully.
-- Do not log page HTML, instructions, cookies, bot tokens, or full attachment URLs.
+- Do not log page HTML, instructions, course or assignment names, Discord server or channel names, cookies, bot tokens, or attachment URLs. In a public repository, Actions logs are public.
 - Keep dependencies minimal. Discuss a new dependency before adding it.
 - Use `pytest`; add a regression test for every parser or state change.
 

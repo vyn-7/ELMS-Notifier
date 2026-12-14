@@ -167,9 +167,13 @@ class ElmsBot(discord.Client):
         self.stop_event.set()
         await self.close()
 
+    async def on_error(self, event_method: str, /, *args: object, **kwargs: object) -> None:
+        # The default handler prints a traceback, which can include request
+        # details. Keep public Actions logs to the event name only.
+        log.error("Discord event %s failed.", event_method)
+
     async def on_ready(self) -> None:
-        assert self.user is not None
-        log.info("Connected to Discord as %s (ID %s).", self.user, self.user.id)
+        log.info("Connected to Discord.")
         await self.change_presence(
             status=discord.Status.online,
             activity=discord.Activity(
@@ -186,13 +190,10 @@ class ElmsBot(discord.Client):
             )
         else:
             channel, channel_source = self.resolve_channel(guild)
-            ping, ping_source = self.resolve_ping(guild)
+            _ping, ping_source = self.resolve_ping(guild)
             log.info(
-                "Server: %s | channel: %s (%s) | ping: %s (%s)",
-                guild.name,
-                getattr(channel, "name", "none"),
+                "Announcement settings resolved (channel source: %s, ping source: %s).",
                 channel_source,
-                ping.label or ping.mode,
                 ping_source,
             )
             if self._settings_notice:
@@ -223,19 +224,19 @@ class ElmsBot(discord.Client):
             try:
                 await self.tree.sync(guild=guild)
             except discord.HTTPException as exc:
-                log.error("Could not sync slash commands to %s: %s", guild.name, exc)
+                log.error("Could not sync slash commands (%s).", type(exc).__name__)
                 continue
             self._synced_guilds.add(guild.id)
-            log.info("Slash commands synced to %s.", guild.name)
+            log.info("Slash commands synced.")
 
     async def on_guild_join(self, guild: discord.Guild) -> None:
-        log.info("Joined server %s; syncing slash commands.", guild.name)
+        log.info("Joined a server; syncing slash commands.")
         self.tree.copy_global_to(guild=guild)
         try:
             await self.tree.sync(guild=guild)
             self._synced_guilds.add(guild.id)
         except discord.HTTPException as exc:
-            log.error("Could not sync commands to %s: %s", guild.name, exc)
+            log.error("Could not sync slash commands (%s).", type(exc).__name__)
 
     async def check_now(self) -> str:
         """Run one ELMS pass and return a short human-readable result."""
@@ -256,11 +257,11 @@ class ElmsBot(discord.Client):
         async with self.check_lock:
             self.last_check = datetime.now(TIMEZONE)
             self.last_result = "running"
-            log.info("Checking ELMS in #%s with ping %s.", channel.name, ping.label or ping.mode)
+            log.info("Checking ELMS.")
             try:
                 code = await asyncio.to_thread(notifier.run, False, channel.id, ping)
             except Exception as exc:
-                log.exception("Check crashed: %s", type(exc).__name__)
+                log.error("Check crashed: %s.", type(exc).__name__)
                 self.last_result = f"crashed ({type(exc).__name__})"
                 return self.last_result
             self.last_result = _describe_result(code)
@@ -274,7 +275,7 @@ class ElmsBot(discord.Client):
             try:
                 await self.check_now()
             except Exception as exc:  # keep the loop alive for the whole job
-                log.exception("Check loop iteration failed: %s", type(exc).__name__)
+                log.error("Check loop iteration failed: %s.", type(exc).__name__)
                 self.last_result = f"crashed ({type(exc).__name__})"
             self.next_check = datetime.now(TIMEZONE) + timedelta(minutes=self.check_minutes)
             log.info("Next ELMS check at %s.", self.next_check.isoformat(timespec="seconds"))
@@ -532,7 +533,7 @@ def build_bot() -> ElmsBot:
         if isinstance(error, app_commands.CheckFailure):
             message = str(error) or MANAGE_HINT
         else:
-            log.error("Slash command failed: %s", error)
+            log.error("Slash command failed: %s.", type(error).__name__)
             message = "Something went wrong. Check the bot logs for details."
         if interaction.response.is_done():
             await interaction.followup.send(message, ephemeral=True)
@@ -547,9 +548,11 @@ def main() -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
     )
-    logging.getLogger("discord").setLevel(logging.WARNING)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    logging.getLogger("httpcore").setLevel(logging.WARNING)
+    # Public repository logs are public. Keep third-party loggers above the
+    # level where they report request URLs or channel IDs.
+    logging.getLogger("discord").setLevel(logging.ERROR)
+    logging.getLogger("httpx").setLevel(logging.ERROR)
+    logging.getLogger("httpcore").setLevel(logging.ERROR)
 
     try:
         config.require_discord(require_channel=False)
