@@ -138,7 +138,7 @@ def empty_alert_due(state_doc: dict[str, Any], now: datetime | None = None) -> b
         return True
     try:
         last = datetime.fromisoformat(raw)
-    except ValueError:
+    except (TypeError, ValueError):
         return True
     if last.tzinfo is None:
         last = last.replace(tzinfo=TIMEZONE)
@@ -161,7 +161,7 @@ def session_alert_due(state_doc: dict[str, Any], now: datetime | None = None) ->
         return True
     try:
         last = datetime.fromisoformat(raw)
-    except ValueError:
+    except (TypeError, ValueError):
         return True
     if last.tzinfo is None:
         last = last.replace(tzinfo=TIMEZONE)

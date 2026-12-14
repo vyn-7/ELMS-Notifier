@@ -91,7 +91,10 @@ class ElmsBot(discord.Client):
     def _writable_channel(self, guild: discord.Guild, channel: discord.abc.GuildChannel) -> bool:
         if not isinstance(channel, discord.abc.Messageable):
             return False
-        permissions = channel.permissions_for(guild.me)
+        me = guild.me
+        if me is None:
+            return False
+        permissions = channel.permissions_for(me)
         return (
             permissions.view_channel
             and permissions.send_messages
@@ -248,7 +251,7 @@ class ElmsBot(discord.Client):
         ping, _ = self.resolve_ping(guild)
 
         if self.check_lock.locked():
-            return "A check is already running."
+            return "is already running"
 
         async with self.check_lock:
             self.last_check = datetime.now(TIMEZONE)

@@ -40,14 +40,14 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: state.json
-          key: elms-state-${{ github.run_id }}
+          key: elms-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: elms-state-
 
       - name: Restore Discord settings
         uses: actions/cache/restore@v6
         with:
           path: settings.json
-          key: elms-settings-${{ github.run_id }}
+          key: elms-settings-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: elms-settings-
 
       - name: Mint secrets token
@@ -90,14 +90,14 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: state.json
-          key: elms-state-${{ github.run_id }}
+          key: elms-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save Discord settings
         if: always() && hashFiles('settings.json') != ''
         uses: actions/cache/save@v6
         with:
           path: settings.json
-          key: elms-settings-${{ github.run_id }}
+          key: elms-settings-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Hand off to the next run
         # Only a clean bot exit starts the next link in the chain, and only from
