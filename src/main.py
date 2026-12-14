@@ -20,14 +20,14 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(script_dir.parent))
 
 from src import auth, config, discord_notify, pdf_tools, scraper, selectors, state
-from src.models import Assignment, TodoItem
+from src.models import Assignment, PingTarget, TodoItem
 
 log = logging.getLogger("elms")
 
 
-def _alert(text: str) -> None:
+def _alert(text: str, channel_id: str | int | None = None) -> None:
     try:
-        discord_notify.send_alert(text)
+        discord_notify.send_alert(text, channel_id=channel_id)
     except Exception as exc:  # alerts must not mask the original failure
         log.error("Could not send Discord alert: %s", type(exc).__name__)
 
@@ -60,7 +60,11 @@ def _print_dry_run(assignment: Assignment) -> None:
     print(f"  link: {assignment.url}")
 
 
-def run(dry_run: bool = False) -> int:
+def run(
+    dry_run: bool = False,
+    channel_id: str | int | None = None,
+    ping: PingTarget | None = None,
+) -> int:
     now = datetime.now(config.TIMEZONE)
     try:
         state_doc = state.load_state(config.STATE_PATH)
@@ -75,11 +79,11 @@ def run(dry_run: bool = False) -> int:
         state_doc = state.new_state()
         if not dry_run:
             state.save_state(config.STATE_PATH, state_doc)
-            _alert("State file was corrupt; created a new silent baseline.")
+            _alert("State file was corrupt; created a new silent baseline.", channel_id)
 
     if not dry_run:
         try:
-            config.require_discord()
+            config.require_discord(require_channel=channel_id is None)
         except RuntimeError as exc:
             log.error("%s", exc)
             return 1
@@ -95,7 +99,10 @@ def run(dry_run: bool = False) -> int:
             if not courses:
                 if state.empty_alert_due(state_doc, now):
                     if not dry_run:
-                        _alert("ELMS to-do list was empty or unparseable; check the session/layout.")
+                        _alert(
+                            "ELMS to-do list was empty or unparseable; check the session/layout.",
+                            channel_id,
+                        )
                         state.set_empty_alert(state_doc, now)
                         state.save_state(config.STATE_PATH, state_doc)
                 return 1
@@ -117,12 +124,18 @@ def run(dry_run: bool = False) -> int:
                 time.sleep(0.4)
 
             if course_errors and not dry_run:
-                _alert(f"Could not parse {course_errors} course page(s); other items were processed.")
+                _alert(
+                    f"Could not parse {course_errors} course page(s); other items were processed.",
+                    channel_id,
+                )
 
             if not items:
                 if state.empty_alert_due(state_doc, now):
                     if not dry_run:
-                        _alert("ELMS to-do list parsed to zero items; check the session/layout.")
+                        _alert(
+                            "ELMS to-do list parsed to zero items; check the session/layout.",
+                            channel_id,
+                        )
                         state.set_empty_alert(state_doc, now)
                         state.save_state(config.STATE_PATH, state_doc)
                 return 1
@@ -156,7 +169,13 @@ def run(dry_run: bool = False) -> int:
                         png_groups, extra_files = _prepare_attachments(
                             client, assignment, Path(temp_dir)
                         )
-                        discord_notify.send_assignment(assignment, png_groups, extra_files)
+                        discord_notify.send_assignment(
+                            assignment,
+                            png_groups,
+                            extra_files,
+                            channel_id=channel_id,
+                            ping=ping,
+                        )
                     state.mark_seen(state_doc, assignment, now)
                     state.save_state(config.STATE_PATH, state_doc)
                     log.info("Delivered item %s", item.id)
@@ -169,9 +188,15 @@ def run(dry_run: bool = False) -> int:
                     failures = state.mark_failure(state_doc, item, type(exc).__name__, now)
                     state.save_state(config.STATE_PATH, state_doc)
                     if failures >= state.MAX_CONSECUTIVE_FAILURES:
-                        _alert(f"Gave up on {item.title} after {failures} failed attempts.")
+                        _alert(
+                            f"Gave up on {item.title} after {failures} failed attempts.",
+                            channel_id,
+                        )
                     else:
-                        _alert(f"Failed to notify {item.title}; will retry next run.")
+                        _alert(
+                            f"Failed to notify {item.title}; will retry next run.",
+                            channel_id,
+                        )
             return 0
 
     except auth.SessionExpired:
@@ -179,13 +204,15 @@ def run(dry_run: bool = False) -> int:
         log.error("%s", message)
         if dry_run:
             print(message)
-        else:
-            _alert(message)
+        elif state.session_alert_due(state_doc, now):
+            _alert(message, channel_id)
+            state.set_session_alert(state_doc, now)
+            state.save_state(config.STATE_PATH, state_doc)
         return 2
     except Exception as exc:
         log.error("Run failed: %s: %s", type(exc).__name__, exc)
         if not dry_run:
-            _alert(f"ELMS notifier failed: {type(exc).__name__}")
+            _alert(f"ELMS notifier failed: {type(exc).__name__}", channel_id)
         return 1
 
 

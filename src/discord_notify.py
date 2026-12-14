@@ -17,7 +17,7 @@ from .config import (
     MAX_ATTACHMENTS,
     MAX_MESSAGE_BYTES,
 )
-from .models import Assignment
+from .models import Assignment, PingTarget
 from .pdf_tools import plan_batches
 
 EMBED_FIELD_LIMIT = 1024
@@ -57,14 +57,19 @@ def chunk_text(text: str, limit: int = 1900) -> list[str]:
     return chunks
 
 
-def _post_message(payload: dict[str, Any], files: dict[str, tuple[str, bytes, str]] | None = None) -> None:
+def _post_message(
+    payload: dict[str, Any],
+    files: dict[str, tuple[str, bytes, str]] | None = None,
+    channel_id: str | int | None = None,
+) -> None:
     """POST one bot message, honoring 429 retry_after."""
 
     if not DISCORD_BOT_TOKEN:
         raise DiscordError("DISCORD_BOT_TOKEN is not set")
-    if not DISCORD_CHANNEL_ID:
-        raise DiscordError("DISCORD_CHANNEL_ID is not set")
-    url = f"https://discord.com/api/v10/channels/{DISCORD_CHANNEL_ID}/messages"
+    target = str(channel_id or DISCORD_CHANNEL_ID).strip()
+    if not target:
+        raise DiscordError("No Discord channel configured; run /set-channel")
+    url = f"https://discord.com/api/v10/channels/{target}/messages"
     headers = {"Authorization": f"Bot {DISCORD_BOT_TOKEN}"}
     for _ in range(4):
         if files:
@@ -120,24 +125,30 @@ def build_embed(assignment: Assignment) -> dict[str, Any]:
     }
 
 
-def send_alert(text: str) -> None:
+def send_alert(text: str, channel_id: str | int | None = None) -> None:
     """Send a short operational alert; never include secrets or raw content."""
 
     payload = {
         "content": _truncate(f"⚠️ {text}", MESSAGE_CONTENT_LIMIT),
         "allowed_mentions": {"parse": []},
     }
-    _post_message(payload)
+    _post_message(payload, channel_id=channel_id)
 
 
-def send_test() -> None:
-    """Send one harmless test message."""
+def send_test(
+    channel_id: str | int | None = None,
+    ping: PingTarget | None = None,
+) -> None:
+    """Send one harmless test message, optionally with the configured ping."""
 
+    ping = ping or PingTarget("none")
+    content = "✅ ELMS assignment notifier test message. Everything is wired up."
+    mention = ping.mention()
+    if mention:
+        content = f"{mention} {content}"
     _post_message(
-        {
-            "content": "✅ ELMS assignment notifier test message. Everything is wired up.",
-            "allowed_mentions": {"parse": []},
-        }
+        {"content": content, "allowed_mentions": ping.allowed_mentions()},
+        channel_id=channel_id,
     )
 
 
@@ -153,6 +164,8 @@ def send_assignment(
     assignment: Assignment,
     png_groups: list[tuple[str, list[Path]]] | None = None,
     extra_files: list[Path] | None = None,
+    channel_id: str | int | None = None,
+    ping: PingTarget | None = None,
 ) -> None:
     """Send the embed, continuation chunks, PNG pages, and original files.
 
@@ -160,13 +173,15 @@ def send_assignment(
     item seen only after this function returns successfully.
     """
 
-    _post_message(
-        {
-            "content": "@everyone",
-            "embeds": [build_embed(assignment)],
-            "allowed_mentions": {"parse": ["everyone"]},
-        }
-    )
+    ping = ping or PingTarget("everyone")
+    first_payload: dict[str, Any] = {
+        "embeds": [build_embed(assignment)],
+        "allowed_mentions": ping.allowed_mentions(),
+    }
+    mention = ping.mention()
+    if mention:
+        first_payload["content"] = mention
+    _post_message(first_payload, channel_id=channel_id)
 
     for group_name, files in png_groups or []:
         batches = plan_batches(files, max_files=MAX_ATTACHMENTS, max_bytes=MAX_MESSAGE_BYTES)
@@ -174,7 +189,10 @@ def send_assignment(
             valid = [path for path in batch if path.stat().st_size <= MAX_ATTACHMENT_BYTES]
             skipped = len(batch) - len(valid)
             if not valid:
-                send_alert(f"PNG pages for {assignment.title} were too large to upload; original PDF attached.")
+                send_alert(
+                    f"PNG pages for {assignment.title} were too large to upload; original PDF attached.",
+                    channel_id=channel_id,
+                )
                 continue
             first = files.index(valid[0]) + 1
             last = files.index(valid[-1]) + 1
@@ -184,6 +202,7 @@ def send_assignment(
             _post_message(
                 {"content": content, "allowed_mentions": {"parse": []}},
                 files=_files_payload(valid),
+                channel_id=channel_id,
             )
 
     originals = extra_files or []
@@ -195,7 +214,8 @@ def send_assignment(
                     {
                         "content": f"📎 Original file {path.name} is too large to upload.",
                         "allowed_mentions": {"parse": []},
-                    }
+                    },
+                    channel_id=channel_id,
                 )
         if valid:
             names = ", ".join(path.name for path in valid)
@@ -205,4 +225,5 @@ def send_assignment(
                     "allowed_mentions": {"parse": []},
                 },
                 files=_files_payload(valid),
+                channel_id=channel_id,
             )

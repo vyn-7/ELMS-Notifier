@@ -12,6 +12,7 @@ from .config import TIMEZONE
 
 STATE_VERSION = 1
 EMPTY_ALERT_HOURS = 6
+SESSION_ALERT_HOURS = 6
 MAX_CONSECUTIVE_FAILURES = 3
 
 
@@ -28,6 +29,7 @@ def new_state() -> dict[str, Any]:
         "seen": {},
         "failures": {},
         "last_empty_alert": None,
+        "last_session_alert": None,
     }
 
 
@@ -54,6 +56,7 @@ def load_state(path: Path) -> dict[str, Any]:
     if not isinstance(data["failures"], dict):
         raise StateError("state file has an invalid failures map")
     data.setdefault("last_empty_alert", None)
+    data.setdefault("last_session_alert", None)
     return data
 
 
@@ -147,3 +150,26 @@ def set_empty_alert(state_doc: dict[str, Any], now: datetime | None = None) -> N
 
     now = now or datetime.now(TIMEZONE)
     state_doc["last_empty_alert"] = now.isoformat()
+
+
+def session_alert_due(state_doc: dict[str, Any], now: datetime | None = None) -> bool:
+    """Rate-limit session-expired alerts to once per six hours."""
+
+    now = now or datetime.now(TIMEZONE)
+    raw = state_doc.get("last_session_alert")
+    if not raw:
+        return True
+    try:
+        last = datetime.fromisoformat(raw)
+    except ValueError:
+        return True
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=TIMEZONE)
+    return now - last >= timedelta(hours=SESSION_ALERT_HOURS)
+
+
+def set_session_alert(state_doc: dict[str, Any], now: datetime | None = None) -> None:
+    """Record the time of the last session-expired alert."""
+
+    now = now or datetime.now(TIMEZONE)
+    state_doc["last_session_alert"] = now.isoformat()
