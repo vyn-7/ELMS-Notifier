@@ -37,6 +37,9 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Restore state
+        # A cache outage should not keep the bot offline; without state the bot
+        # creates a silent baseline instead of reposting old items.
+        continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           path: state.json
@@ -44,6 +47,7 @@ jobs:
           restore-keys: elms-state-
 
       - name: Restore Discord settings
+        continue-on-error: true
         uses: actions/cache/restore@v6
         with:
           path: settings.json
@@ -87,6 +91,7 @@ jobs:
 
       - name: Save state
         if: always() && hashFiles('state.json') != ''
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: state.json
@@ -94,6 +99,7 @@ jobs:
 
       - name: Save Discord settings
         if: always() && hashFiles('settings.json') != ''
+        continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: settings.json
