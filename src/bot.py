@@ -55,6 +55,7 @@ class ElmsBot(discord.Client):
         self.check_lock = asyncio.Lock()
         self.stop_event = asyncio.Event()
         self._synced_guilds: set[int] = set()
+        self._globals_cleared = False
 
         run_minutes = max(0, config.BOT_RUN_MINUTES)
         self.run_minutes = min(run_minutes, config.BOT_MAX_RUN_MINUTES) if run_minutes else 0
@@ -207,7 +208,26 @@ class ElmsBot(discord.Client):
                 except Exception as exc:
                     log.error("Could not send settings notice: %s", type(exc).__name__)
 
+    async def _clear_global_commands(self) -> None:
+        """Remove application-wide commands left by older builds.
+
+        This bot registers its commands per guild so updates are immediate.
+        Global commands from older versions would otherwise stay visible in
+        every server the bot joins and cannot be removed by a guild sync.
+        """
+
+        if self._globals_cleared or self.application_id is None:
+            return
+        try:
+            await self.http.bulk_upsert_global_commands(self.application_id, [])
+        except discord.HTTPException as exc:
+            log.error("Could not clear global slash commands (%s).", type(exc).__name__)
+            return
+        self._globals_cleared = True
+        log.info("Global slash commands cleared.")
+
     async def _sync_commands(self) -> None:
+        await self._clear_global_commands()
         guilds = list(self.guilds)
         if config.DISCORD_GUILD_ID:
             try:
