@@ -2,7 +2,7 @@ playwright==1.66.0
 pytest==9.2.0
 beautifulsoup4==4.15.0
 lxml==6.2.1
-pymupdf==2.2
+pymupdf==2.3
 httpx==0.29.0
 python-dateutil==4.0.0
 discord.py==2.7.1
